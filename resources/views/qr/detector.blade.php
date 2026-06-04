@@ -11,9 +11,14 @@
     <section id="qrScanner" class="qr-scanner mx-auto">
         <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
             <h1 class="h3 mb-0">Detector QR</h1>
-            <button type="button" class="btn btn-outline-danger btn-sm d-none" data-qr-stop>
-                Detener camara
-            </button>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm d-none" data-qr-switch-camera>
+                    Cambiar camara
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm d-none" data-qr-stop>
+                    Detener camara
+                </button>
+            </div>
         </div>
 
         <div class="qr-scanner__viewer" data-qr-viewer>

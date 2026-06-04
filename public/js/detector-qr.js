@@ -14,10 +14,13 @@
     const textarea = root.querySelector('[data-qr-text]');
     const uploadButton = root.querySelector('[data-qr-upload]');
     const cameraButton = root.querySelector('[data-qr-camera]');
+    const switchCameraButton = root.querySelector('[data-qr-switch-camera]');
     const stopButton = root.querySelector('[data-qr-stop]');
     const copyButton = root.querySelector('[data-qr-copy]');
     const closeButton = root.querySelector('[data-qr-close]');
     let scanner = null;
+    let availableCameras = [];
+    let currentCameraIndex = 0;
 
     // Mantiene el estado visual de la pagina en un solo lugar.
     const resetReader = () => {
@@ -26,11 +29,14 @@
             scanner = null;
         }
 
+        availableCameras = [];
+        currentCameraIndex = 0;
         message.textContent = 'Sube una imagen o usa la camara para leer un codigo QR.';
         actions.classList.remove('d-none');
         image.classList.remove('is-visible');
         video.classList.remove('is-visible');
         result.classList.add('d-none');
+        switchCameraButton.classList.add('d-none');
         stopButton.classList.add('d-none');
         textarea.value = '';
         fileInput.value = '';
@@ -52,6 +58,7 @@
         actions.classList.add('d-none');
         result.classList.remove('d-none');
         video.classList.remove('is-visible');
+        switchCameraButton.classList.add('d-none');
         stopButton.classList.add('d-none');
         textarea.value = text;
 
@@ -68,6 +75,31 @@
         } catch {
             return false;
         }
+    };
+
+    const getPreferredCameraIndex = (cameras) => {
+        const rearCameraIndex = cameras.findIndex((camera) => {
+            const name = (camera.name || '').toLowerCase();
+            return name.includes('back')
+                || name.includes('rear')
+                || name.includes('trasera')
+                || name.includes('environment');
+        });
+
+        return rearCameraIndex >= 0 ? rearCameraIndex : 0;
+    };
+
+    const startSelectedCamera = (cameraIndex) => {
+        currentCameraIndex = cameraIndex;
+
+        return scanner.start(availableCameras[currentCameraIndex]).then(() => {
+            actions.classList.add('d-none');
+            image.classList.remove('is-visible');
+            video.classList.add('is-visible');
+            stopButton.classList.remove('d-none');
+            switchCameraButton.classList.toggle('d-none', availableCameras.length < 2);
+            message.textContent = `Escaneando con ${availableCameras[currentCameraIndex].name || 'camara seleccionada'}...`;
+        });
     };
 
     const readImageQr = (file) => {
@@ -97,7 +129,7 @@
             return;
         }
 
-        scanner = new Instascan.Scanner({ video, captureImage: true });
+        scanner = new Instascan.Scanner({ video, captureImage: true, mirror: false });
         message.textContent = 'Cargando camara. Espera un momento...';
 
         Instascan.Camera.getCameras()
@@ -107,10 +139,8 @@
                     return;
                 }
 
-                scanner.start(cameras[0]);
-                actions.classList.add('d-none');
-                video.classList.add('is-visible');
-                stopButton.classList.remove('d-none');
+                availableCameras = cameras;
+                return startSelectedCamera(getPreferredCameraIndex(cameras));
             })
             .catch(() => {
                 message.textContent = 'No se pudo acceder a la camara. Revisa los permisos.';
@@ -123,8 +153,24 @@
         });
     };
 
+    const switchCamera = () => {
+        if (!scanner || availableCameras.length < 2) {
+            return;
+        }
+
+        const nextCameraIndex = (currentCameraIndex + 1) % availableCameras.length;
+        message.textContent = 'Cambiando camara...';
+
+        Promise.resolve(scanner.stop())
+            .then(() => startSelectedCamera(nextCameraIndex))
+            .catch(() => {
+                message.textContent = 'No se pudo cambiar de camara.';
+            });
+    };
+
     uploadButton.addEventListener('click', () => fileInput.click());
     cameraButton.addEventListener('click', startCameraScan);
+    switchCameraButton.addEventListener('click', switchCamera);
     stopButton.addEventListener('click', resetReader);
     closeButton.addEventListener('click', resetReader);
 
